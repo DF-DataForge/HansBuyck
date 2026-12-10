@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_partner_form_pierret" model="ir.ui.view">
+        <field name="name">res.partner.form.pierret</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Pierret" name="pierret">
+                    <group>
+                        <group>
+                            <field name="pierret_contact_id"/>
+                            <field name="pierret_type"/>
+                            <field name="pierret_vat_rate"/>
+                            <field name="pierret_last_update"/>
+                        </group>
+                        <group>
+                            <button name="action_pierret_push" type="object" class="btn-primary"
+                                    string="Send to Pierret"
+                                    confirm="Create or update this contact in MyPierret?"/>
+                        </group>
+                    </group>
+                    <field name="pierret_order_ids" readonly="1">
+                        <list>
+                            <field name="name"/>
+                            <field name="order_date"/>
+                            <field name="status_code"/>
+                            <field name="delivery_date_min"/>
+                            <field name="amount"/>
+                            <field name="currency_id" column_invisible="1"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

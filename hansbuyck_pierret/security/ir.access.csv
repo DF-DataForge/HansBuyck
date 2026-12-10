@@ -1,0 +1,4 @@
+id,name,model_id,group_id/id,operation,domain
+pierret_order_user,Pierret orders: internal users,pierret.order,base.group_user,ru,
+pierret_order_admin,Pierret orders: administrators,pierret.order,base.group_system,crud,
+pierret_order_company,Pierret orders multi-company,pierret.order,,crud,"[('company_id', 'in', company_ids)]"
