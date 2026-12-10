@@ -62,6 +62,32 @@ A third module, [`hansbuyck_workflow_planning`](hansbuyck_workflow_planning/), c
 >
 > The code checks that each field exists before using it, so a renamed field logs a warning instead of breaking the install. **Run the tests on staging** (see below) and check the install log for `hansbuyck_workflow_planning:` warnings.
 
+## Proof of concept: Pierret connector (`hansbuyck_pierret`)
+
+A fourth module, [`hansbuyck_pierret`](hansbuyck_pierret/), connects Odoo to the **Pierret Customer Services API** (orders, order PDFs and contacts). It is a proof of concept: it was tested on Odoo 20 with a simulated API, **not yet against Pierret's servers**.
+
+- **Orders:** every 30 minutes a scheduled action fetches new and changed Pierret orders and quote requests into the *Pierret* menu. Status, delivery dates and postponements are tracked in the chatter.
+- **Link to the sales order:** a Pierret order is linked to the Odoo sales order whose number appears in the Pierret customer reference (for example `S00042 - Janssens`). The sales order gets a *Pierret* smart button.
+- **Documents:** the order confirmation (from status *In production*) and the delivery note (from *Invoiced*, or *Closed* for SAV/ENC orders) are saved as PDF attachments on the Pierret order and on the linked sales order.
+- **Contacts:** the button *Send to Pierret* on a contact creates or updates it in MyPierret. Importing contacts from MyPierret is optional and off by default; existing Odoo contacts are only linked, never overwritten.
+- **Not possible with this API:** sending a quote request or order to Pierret, order lines, invoices.
+
+Setup: *Settings → Pierret*. Enter the URL (the test environment is the default), the user name and the password from Pierret, save, then click *Sync now*. Credentials are stored on the company and are not part of this repository.
+
+Still to confirm on the first real run:
+
+- the format of the `/AUTH` response (the client accepts a JSON object with a `token` key in any case, or a plain string),
+- the JSON key for the user name: the documentation says `UserName`, Pierret's e-mail says `Username`; the module sends `UserName`,
+- whether `FinalClientID` equals the contact `ID`,
+- that datetimes are Belgian local time,
+- whether `Source: "ODOO"` is accepted when sending a contact.
+
+Pierret's test server refuses connections that do not come from an allowed network, and production uses port 1443: the Odoo server needs outbound access to both.
+
+```bash
+odoo -d <staging-db> -i hansbuyck_pierret --test-tags /hansbuyck_pierret --stop-after-init
+```
+
 ## Installation
 
 Requirements:
