@@ -14,7 +14,7 @@ Proof of concept van de koppeling met de Pierret Customer Services API:
 * Contacten kunnen met een knop naar MyPierret gestuurd worden; importeren
   uit MyPierret is optioneel.
 """,
-    "version": "20.0.0.1.0",
+    "version": "20.0.0.2.0",
     "category": "Sales/Sales",
     "author": "Data Forge",
     "license": "LGPL-3",

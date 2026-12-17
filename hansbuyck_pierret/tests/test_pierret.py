@@ -1,5 +1,6 @@
 from unittest.mock import patch
 
+from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, tagged
 
 from ..models.pierret_api import PierretClient
@@ -43,7 +44,9 @@ class FakeClient:
 
     def contact_upsert(self, payload):
         self.upserts.append(payload)
-        return {"Msg": "ok", "ContactUpdated": dict(payload, ID=payload["ID"] or "700001")}
+        stored = dict(payload, ID=payload["ID"] or "700001", Remark=payload.get("Remark") or "Bel na 17u")
+        self.contact_rows = [c for c in self.contact_rows if c["ID"] != stored["ID"]] + [stored]
+        return {"Msg": "ok", "ContactUpdated": stored}
 
 
 @tagged("post_install", "-at_install")
@@ -144,7 +147,19 @@ class TestPierret(TransactionCase):
         self.assertEqual((payload["TelPrefix"], payload["TelNumber"]), ("+32", "470112233"))
         self.assertEqual(partner.pierret_contact_id, "700001")
         partner.action_pierret_push()
-        self.assertEqual(self.fake.upserts[1]["ID"], "700001", "second push updates, no duplicate")
+        update = self.fake.upserts[1]
+        self.assertEqual(update["ID"], "700001", "second push updates, no duplicate")
+        self.assertEqual(payload["Source"], "CP")
+        self.assertEqual(update["Remark"], "Bel na 17u", "fields kept at Pierret are sent back, not erased")
+        partner.phone = False
+        partner.action_pierret_push()
+        self.assertEqual(self.fake.upserts[2]["TelNumber"], "470112233", "an empty Odoo value does not erase")
+        partner.pierret_contact_id = "999"
+        with self.assertRaises(UserError, msg="unknown ID would silently create a duplicate"):
+            partner.action_pierret_push()
+        partner.write({"pierret_contact_id": False, "email": False})
+        with self.assertRaises(UserError):
+            partner.action_pierret_push()
 
     def test_client_parses_token_and_single_object(self):
         class Resp:
@@ -152,7 +167,8 @@ class TestPierret(TransactionCase):
             def __init__(self, data): self._data = data
             def json(self): return self._data
         client = PierretClient("https://example.invalid/CustomerServices/", "u", "p")
-        with patch.object(client.session, "post", return_value=Resp({"TOKEN": "abc"})), \
+        with patch.object(client.session, "post", return_value=Resp({"Token": "abc"})) as post, \
              patch.object(client.session, "request", return_value=Resp(dict(ORDER))) as request:
             self.assertEqual(len(client.orders(UpdateAfter=None)), 1)
             self.assertEqual(request.call_args.kwargs["headers"], {"TOKEN": "abc"})
+            self.assertEqual(post.call_args.kwargs["json"], {"Username": "u", "Password": "p"})

@@ -74,15 +74,18 @@ A fourth module, [`hansbuyck_pierret`](hansbuyck_pierret/), connects Odoo to the
 
 Setup: *Settings → Pierret*. Enter the URL (the test environment is the default), the user name and the password from Pierret, save, then click *Sync now*. Credentials are stored on the company and are not part of this repository.
 
-Still to confirm on the first real run:
+Confirmed by Pierret (December 2026) and built in:
 
-- the format of the `/AUTH` response (the client accepts a JSON object with a `token` key in any case, or a plain string),
-- the JSON key for the user name: the documentation says `UserName`, Pierret's e-mail says `Username`; the module sends `UserName`,
-- whether `FinalClientID` equals the contact `ID`,
-- that datetimes are Belgian local time,
-- whether `Source: "ODOO"` is accepted when sending a contact.
+- `/AUTH` takes `Username` and `Password` and returns `{"Token": "..."}`. The token is valid for a week; a 401 means it expired.
+- `ORDERS_LIST` always returns an array, without pagination. `UpdateAfter` covers every change, and datetimes are Belgian local time.
+- `FinalClientID` equals the contact `ID`.
+- `ORDER_FILE` answers `400 – No File available` while a document does not exist yet.
+- `CONTACT_ADD` requires `LastName` and `Email`, and **erases every field that is empty or missing**. An update therefore first reads the contact from Pierret and sends it back complete, with Odoo's non-empty values on top. Contacts are sent with `Source: "CP"`.
+- Contacts cannot be deleted through the API. There is no roadmap for order lines, invoices, webhooks or sending quote requests.
 
-Pierret's test server refuses connections that do not come from an allowed network, and production uses port 1443: the Odoo server needs outbound access to both.
+Network: Pierret's test server (`dev.pierret.net`) only accepts connections on **port 1443**, and only from Belgium, France, Germany, Luxembourg and the Netherlands. A server elsewhere must have its public IP address allowed by Pierret. Production also uses port 1443.
+
+Not yet done: a run against Pierret's real servers.
 
 ```bash
 odoo -d <staging-db> -i hansbuyck_pierret --test-tags /hansbuyck_pierret --stop-after-init

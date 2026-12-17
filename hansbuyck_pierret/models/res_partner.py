@@ -1,10 +1,11 @@
 import re
 
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import UserError
 
 from .pierret_api import PierretError
 
+READONLY_FIELDS = ("Company", "CreationDate", "LastUpdate")
 LANG_MAP = {"fr-be": "fr_BE", "nl-be": "nl_BE", "fr-fr": "fr_FR"}
 
 
@@ -39,7 +40,7 @@ class ResPartner(models.Model):
         user = self.user_id
         return {
             "ID": self.pierret_contact_id or "",
-            "Source": "ODOO",
+            "Source": "CP",  # "Customer Platform", the value Pierret asked us to use
             "Type": self.pierret_type or "CLI",
             "LastName": last,
             "FirstName": first,
@@ -57,18 +58,44 @@ class ResPartner(models.Model):
             },
             "TVA": self.pierret_vat_rate or "21",
             "Money": "EUR",
-            "Remark": "",
             "Responsible": {"Name": user.name or "", "Email": user.email or ""},
-            "WorksiteSame": 1,
         }
+
+    @api.model
+    def _pierret_merge(self, existing, payload):
+        """CONTACT_ADD erases every field that is empty or missing, so an update
+        must send the complete contact: what Pierret has, with Odoo's non-empty
+        values on top."""
+        merged = {k: v for k, v in existing.items() if k not in READONLY_FIELDS}
+        for key, value in payload.items():
+            if isinstance(value, dict):
+                sub = dict(merged.get(key) or {})
+                sub.update({k: v for k, v in value.items() if v not in ("", None)})
+                merged[key] = sub
+            elif value not in ("", None):
+                merged[key] = value
+        return merged
 
     def action_pierret_push(self):
         """Create or update the contact at Pierret. Manual on purpose: CONTACT_ADD
         silently creates a duplicate when the ID does not match."""
         for partner in self:
+            if not partner.email:
+                raise UserError(self.env._("%s has no e-mail address; Pierret requires one.", partner.display_name))
             client = partner.env.company._pierret_client()
+            payload = partner._pierret_payload()
             try:
-                res = client.contact_upsert(partner._pierret_payload())
+                if partner.pierret_contact_id:
+                    existing = next((c for c in client.contacts()
+                                     if str(c.get("ID")) == partner.pierret_contact_id), None)
+                    if not existing:
+                        raise UserError(self.env._(
+                            "Pierret contact %s no longer exists. Clear the Pierret contact ID to create it again.",
+                            partner.pierret_contact_id))
+                    payload = self._pierret_merge(existing, payload)
+                else:
+                    payload["WorksiteSame"] = 1
+                res = client.contact_upsert(payload)
             except PierretError as e:
                 raise UserError(str(e)) from e
             new_id = ((res or {}).get("ContactUpdated") or {}).get("ID")

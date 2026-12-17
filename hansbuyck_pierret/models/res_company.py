@@ -9,7 +9,7 @@ class ResCompany(models.Model):
     _inherit = "res.company"
 
     pierret_base_url = fields.Char(
-        default="https://dev.pierret.net/CustomerServices", groups="base.group_system")
+        default="https://dev.pierret.net:1443/CustomerServices", groups="base.group_system")
     pierret_username = fields.Char(groups="base.group_system")
     pierret_password = fields.Char(groups="base.group_system")
     pierret_import_contacts = fields.Boolean(

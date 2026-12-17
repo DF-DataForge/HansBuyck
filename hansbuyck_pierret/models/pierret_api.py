@@ -19,14 +19,14 @@ class PierretClient:
         try:
             r = self.session.post(
                 self.base_url + "/AUTH",
-                json={"UserName": self.username, "Password": self.password},
+                json={"Username": self.username, "Password": self.password},
                 timeout=self.timeout,
             )
         except requests.RequestException as e:
             raise PierretError("AUTH failed: %s" % e) from e
         if not r.ok:
             raise PierretError("AUTH failed: HTTP %s" % r.status_code)
-        # Response format is not documented: accept {"Token": ...} (any case) or a bare string.
+        # Pierret returns {"Token": "..."}; it is valid for a week and a 401 means it expired.
         token = None
         try:
             data = r.json()
@@ -61,7 +61,7 @@ class PierretClient:
 
     @staticmethod
     def _as_list(data):
-        # ORDERS_LIST is documented both as an array and as a single object.
+        # Always an array according to Pierret; a single object is tolerated.
         if isinstance(data, dict):
             return [data]
         return data or []
